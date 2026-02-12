@@ -1,0 +1,54 @@
+services:
+  video-streaming:
+    image: ${VIDEO_STREAMING_IMAGE}:${VIDEO_STREAMING_VERSION}
+    expose:
+      - "8080"
+    networks:
+      - video-streaming
+    volumes:
+      - ./config/config.json:/app/config/config.json
+
+  minio:
+    image: minio/minio:latest
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY}
+      - MINIO_SECRET_KEY=${MINIO_SECRET_KEY}
+    volumes:
+      - ./minio/data:/data
+    networks:
+      - video-streaming
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      - RABBITMQ_DEFAULT_USER=${RABBITMQ_DEFAULT_USER}
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_DEFAULT_PASS}
+    networks:
+      - video-streaming
+    volumes:
+      - ./rabbitmq/data:/var/lib/rabbitmq
+
+  mysql:
+    image: mysql:8.0
+    ports:
+      - "3306:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - MYSQL_DATABASE=${MYSQL_DATABASE}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+    volumes:
+      - ./mysql/data:/var/lib/mysql
+    networks:
+      - video-streaming
+
+networks:
+  video-streaming:
+    name: ${VIDEO_STREAMING_NETWORK}
+    driver: bridge
