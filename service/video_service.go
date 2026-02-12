@@ -19,7 +19,7 @@ import (
 
 type VideoService interface {
 	SaveVideo(file *multipart.FileHeader) (string, error)
-	GetVideo(id uint) (*model.Video, error)
+	GetVideo(objectName string) (*model.Video, error)
 	StreamFile(bucketName, objectName string) (*minio.Object, string, error)
 }
 
@@ -75,8 +75,8 @@ func (s *VideoServiceImpl) SaveVideo(file *multipart.FileHeader) (string, error)
 	return objectName, nil
 }
 
-func (s *VideoServiceImpl) GetVideo(id uint) (*model.Video, error) {
-	return s.repo.FindByID(id)
+func (s *VideoServiceImpl) GetVideo(objectName string) (*model.Video, error) {
+	return s.repo.FindByObjectName(objectName)
 }
 
 func (s *VideoServiceImpl) StreamFile(bucketName, objectName string) (*minio.Object, string, error) {
@@ -86,7 +86,6 @@ func (s *VideoServiceImpl) StreamFile(bucketName, objectName string) (*minio.Obj
 		return nil, "", fmt.Errorf("failed to get object: %w", err)
 	}
 
-	fmt.Printf("\n\n Streaming file: %s\n\n", objectName)
 	info, err := object.Stat()
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to get object stat: %w", err)

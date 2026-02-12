@@ -5,7 +5,6 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
-	"strconv"
 	"video_streaming/service"
 
 	"github.com/gin-gonic/gin"
@@ -27,12 +26,12 @@ func NewVideoController(service service.VideoService) VideoController {
 }
 
 func (c *videoController) StreamVideo(ctx *gin.Context) {
-	idParam := ctx.Param("id")
+	objectName := ctx.Param("objectName")
 	fileParam := ctx.Param("file") // This will capture the rest of the path if route is /video/:id/*file
 
 	// If fileParam is empty, redirect to index.m3u8
 	if fileParam == "" || fileParam == "/" {
-		ctx.Redirect(http.StatusMovedPermanently, "/api/video/"+idParam+"/index.m3u8")
+		ctx.Redirect(http.StatusMovedPermanently, "/api/video/"+objectName+"/index.m3u8")
 		return
 	}
 
@@ -41,13 +40,7 @@ func (c *videoController) StreamVideo(ctx *gin.Context) {
 		fileParam = fileParam[1:]
 	}
 
-	id, err := strconv.ParseUint(idParam, 10, 64)
-	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Invalid video ID"})
-		return
-	}
-
-	video, err := c.service.GetVideo(uint(id))
+	video, err := c.service.GetVideo(objectName)
 	if err != nil {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "Video not found"})
 		return
