@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"video_streaming/config"
-	"video_streaming/model"
+	"video_streaming/entity"
 
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
@@ -20,7 +20,7 @@ func NewDatabase(cfg config.MysqlConfig) (*gorm.DB, error) {
 	}
 
 	// Auto migration
-	if err := db.AutoMigrate(&model.Video{}); err != nil {
+	if err := db.AutoMigrate(&entity.Video{}); err != nil {
 		return nil, err
 	}
 

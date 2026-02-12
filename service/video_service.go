@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"video_streaming/config"
+	"video_streaming/entity"
 	"video_streaming/infrastructure"
-	"video_streaming/model"
 
 	"video_streaming/repository"
 
@@ -19,7 +19,7 @@ import (
 
 type VideoService interface {
 	SaveVideo(file *multipart.FileHeader) (string, error)
-	GetVideo(objectName string) (*model.Video, error)
+	GetVideo(objectName string) (*entity.Video, error)
 	StreamFile(bucketName, objectName string) (*minio.Object, string, error)
 }
 
@@ -75,7 +75,7 @@ func (s *VideoServiceImpl) SaveVideo(file *multipart.FileHeader) (string, error)
 	return objectName, nil
 }
 
-func (s *VideoServiceImpl) GetVideo(objectName string) (*model.Video, error) {
+func (s *VideoServiceImpl) GetVideo(objectName string) (*entity.Video, error) {
 	return s.repo.FindByObjectName(objectName)
 }
 

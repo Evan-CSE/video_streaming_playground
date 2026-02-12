@@ -3,7 +3,7 @@ package infrastructure
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 
 	"video_streaming/config"
 	"video_streaming/logger"
@@ -101,7 +101,7 @@ func (r *RabbitMQClient) Consume(queueName, routingKey string) (<-chan amqp.Deli
 		return nil, err
 	}
 
-	log.Printf("Consuming from queue: %s linked to key: %s", queueName, routingKey)
+	slog.Info("Consuming from queue", "queue", queueName, "routing_key", routingKey)
 
 	return msgs, nil
 }

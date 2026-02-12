@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"path/filepath"
+	"video_streaming/dto"
 	"video_streaming/service"
 
 	"github.com/gin-gonic/gin"
@@ -53,8 +54,8 @@ func (c *videoController) StreamVideo(ctx *gin.Context) {
 
 	dir := filepath.Dir(video.PlaylistURL) // "hls/<filename_no_ext>"
 	objectPath := fmt.Sprintf("%s/%s", dir, fileParam)
-	object, contentType, err := c.service.StreamFile("videos", objectPath)
 
+	object, contentType, err := c.service.StreamFile("videos", objectPath)
 	if err != nil {
 		ctx.JSON(http.StatusNotFound, gin.H{"error": "File not found"})
 		return
@@ -65,8 +66,7 @@ func (c *videoController) StreamVideo(ctx *gin.Context) {
 
 	_, err = io.Copy(ctx.Writer, object)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to stream video"})
-		return
+		// Log error (can't send JSON if headers already written)
 	}
 }
 
@@ -83,8 +83,10 @@ func (c *videoController) UploadVideo(ctx *gin.Context) {
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{
-		"message":   "Video uploaded successfully",
-		"file_name": objectName,
-	})
+	response := dto.UploadVideoResponse{
+		Message:  "Video uploaded successfully",
+		FileName: objectName,
+	}
+
+	ctx.JSON(http.StatusOK, response)
 }

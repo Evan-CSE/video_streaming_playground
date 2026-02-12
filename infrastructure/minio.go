@@ -3,7 +3,7 @@ package infrastructure
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 
 	"video_streaming/config"
 
@@ -31,7 +31,7 @@ func NewMinioClient(cfg config.MinioConfig) (*minio.Client, error) {
 		if err != nil {
 			return nil, fmt.Errorf("failed to create bucket: %w", err)
 		}
-		log.Printf("Bucket %s created", cfg.Bucket)
+		slog.Info("Bucket created", "bucket", cfg.Bucket)
 	}
 
 	return minioClient, nil

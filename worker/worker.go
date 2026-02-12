@@ -4,15 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 
 	"video_streaming/config"
+	"video_streaming/entity"
 	"video_streaming/infrastructure"
-	"video_streaming/model"
 	"video_streaming/repository"
 
 	"github.com/minio/minio-go/v7"
@@ -57,13 +57,14 @@ type ProcessingDoneEvent struct {
 func (w *Worker) ListenForRegistration(ctx context.Context) {
 	msgs, err := w.rabbitMQ.Consume("video_registration_queue", "video.uploaded")
 	if err != nil {
-		log.Fatalf("Failed to register registration consumer: %v", err)
+		slog.Error("Failed to register registration consumer", "error", err)
+		os.Exit(1)
 	}
 
 	for {
 		select {
 		case <-ctx.Done():
-			log.Println("Stopping registration listener")
+			slog.Info("Stopping registration listener")
 			return
 		case d, ok := <-msgs:
 			if !ok {
@@ -71,20 +72,20 @@ func (w *Worker) ListenForRegistration(ctx context.Context) {
 			}
 			var event UploadEvent
 			if err := json.Unmarshal(d.Body, &event); err != nil {
-				log.Printf("Error decoding event: %v", err)
+				slog.Error("Error decoding event", "error", err)
 				continue
 			}
 
-			log.Printf("Registering video: %s", event.ObjectName)
-			video := &model.Video{
+			slog.Info("Registering video", "video", event.ObjectName)
+			video := &entity.Video{
 				Title:    event.Filename, // Naive title
 				FileName: event.ObjectName,
-				Status:   model.StatusProcessing,
+				Status:   entity.StatusProcessing,
 				MinioURL: fmt.Sprintf("%s/%s", event.Bucket, event.ObjectName),
 			}
 
 			if err := w.videoRepo.Create(video); err != nil {
-				log.Printf("Failed to create video record: %v", err)
+				slog.Error("Failed to create video record", "error", err)
 			}
 			d.Ack(false)
 		}
@@ -94,13 +95,14 @@ func (w *Worker) ListenForRegistration(ctx context.Context) {
 func (w *Worker) ListenForChunking(ctx context.Context) {
 	msgs, err := w.rabbitMQ.Consume("video_chunking_queue", "video.uploaded")
 	if err != nil {
-		log.Fatalf("Failed to register chunking consumer: %v", err)
+		slog.Error("Failed to register chunking consumer", "error", err)
+		os.Exit(1)
 	}
 
 	for {
 		select {
 		case <-ctx.Done():
-			log.Println("Stopping chunking listener")
+			slog.Info("Stopping chunking listener")
 			return
 		case d, ok := <-msgs:
 			if !ok {
@@ -108,15 +110,15 @@ func (w *Worker) ListenForChunking(ctx context.Context) {
 			}
 			var event UploadEvent
 			if err := json.Unmarshal(d.Body, &event); err != nil {
-				log.Printf("Error decoding event: %v", err)
+				slog.Error("Error decoding event", "error", err)
 				continue
 			}
 
-			log.Printf("Starting chunking for: %s", event.ObjectName)
+			slog.Info("Starting chunking", "video", event.ObjectName)
 			// Process
 			playlistURL, err := w.processVideo(event.ObjectName)
 			if err != nil {
-				log.Printf("Error processing video: %v", err)
+				slog.Error("Error processing video", "error", err)
 				// Should publish failure event or retry
 				d.Nack(false, false) // Drop for now to avoid loop
 				continue
@@ -138,13 +140,14 @@ func (w *Worker) ListenForChunking(ctx context.Context) {
 func (w *Worker) ListenForProcessingDone(ctx context.Context) {
 	msgs, err := w.rabbitMQ.Consume("video_finalize_queue", "video.processed")
 	if err != nil {
-		log.Fatalf("Failed to register finalize consumer: %v", err)
+		slog.Error("Failed to register finalize consumer", "error", err)
+		os.Exit(1)
 	}
 
 	for {
 		select {
 		case <-ctx.Done():
-			log.Println("Stopping processing done listener")
+			slog.Info("Stopping processing done listener")
 			return
 		case d, ok := <-msgs:
 			if !ok {
@@ -152,7 +155,7 @@ func (w *Worker) ListenForProcessingDone(ctx context.Context) {
 			}
 			var event ProcessingDoneEvent
 			if err := json.Unmarshal(d.Body, &event); err != nil {
-				log.Printf("Error decoding event: %v", err)
+				slog.Error("Error decoding event", "error", err)
 				continue
 			}
 
@@ -161,16 +164,16 @@ func (w *Worker) ListenForProcessingDone(ctx context.Context) {
 			// Simple retry logic or assumption that registration is fast
 			video, err := w.videoRepo.FindByObjectName(event.ObjectName)
 			if err != nil {
-				log.Printf("Video not found for update: %s", event.ObjectName)
+				slog.Warn("Video not found for update", "video", event.ObjectName)
 				// Potentially retry or wait
 				d.Nack(false, true)
 				continue
 			}
 
-			video.Status = model.StatusDone
+			video.Status = entity.StatusDone
 			video.PlaylistURL = event.PlaylistURL
 			w.videoRepo.Update(video)
-			log.Printf("Video processing complete: %s", event.ObjectName)
+			slog.Info("Video processing complete", "video", event.ObjectName)
 			d.Ack(false)
 		}
 	}

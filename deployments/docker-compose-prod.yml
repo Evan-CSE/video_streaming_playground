@@ -7,6 +7,11 @@ services:
       - video-streaming
     volumes:
       - ./config/config.json:/app/config/config.json
+    restart: unless-stopped
+    depends_on:
+      - minio
+      - rabbitmq
+      - mysql
 
   minio:
     image: minio/minio:latest
@@ -47,6 +52,42 @@ services:
       - ./mysql/data:/var/lib/mysql
     networks:
       - video-streaming
+
+  loki:
+    image: grafana/loki:latest
+    expose:
+      - "3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - ./loki/local-config.yaml:/etc/loki/local-config.yaml
+    networks:
+      - video-streaming
+    restart: unless-stopped
+
+  promtail:
+    image: grafana/promtail:latest
+    volumes:
+      - ./promtail/docker-config.yaml:/etc/promtail/config.yaml
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: -config.file=/etc/promtail/config.yaml
+    networks:
+      - video-streaming
+    depends_on:
+      - loki
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GF_SECURITY_ADMIN_USER}
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD}
+    networks:
+      - video-streaming
+    depends_on:
+      - loki
+    restart: unless-stopped
 
 networks:
   video-streaming:

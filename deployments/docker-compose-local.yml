@@ -10,6 +10,9 @@ services:
       - ../config/config.json:/app/config/config.json
     depends_on:
       - minio
+      - rabbitmq
+      - mysql
+    restart: unless-stopped
     networks:
       - video-streaming
 
@@ -52,6 +55,39 @@ services:
       - RABBITMQ_DEFAULT_PASS=${RABBITMQ_DEFAULT_PASS:-guest}
     networks:
       - video-streaming
+
+  loki:
+    image: grafana/loki:latest
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - ./loki/local-config.yaml:/etc/loki/local-config.yaml
+    networks:
+      - video-streaming
+
+  # promtail:
+  #   image: grafana/promtail:latest
+  #   volumes:
+  #     - ./promtail/docker-config.yaml:/etc/promtail/config.yaml
+  #     - /var/run/docker.sock:/var/run/docker.sock
+  #   command: -config.file=/etc/promtail/config.yaml
+  #   networks:
+  #     - video-streaming
+  #   depends_on:
+  #     - loki
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    networks:
+      - video-streaming
+    depends_on:
+      - loki
 
 networks:
   video-streaming:
